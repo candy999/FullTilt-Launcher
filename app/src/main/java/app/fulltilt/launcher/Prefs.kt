@@ -16,6 +16,20 @@ object Prefs {
     const val KEEP_ON = "keep_screen_on"
     const val AUTO_RELOAD = "auto_reload"
     const val PIN = "pin"
+    const val RELOAD_ON_RESIZE = "reload_on_resize"
+    const val DRAWER = "drawer"
+
+    /** Ways to reach the app drawer, index stored in [DRAWER]. */
+    const val DRAWER_OFF = 0
+    const val DRAWER_NOTIFICATION = 1
+    const val DRAWER_HANDLE_LEFT = 2
+    const val DRAWER_HANDLE_RIGHT = 3
+    val DRAWER_MODES = listOf(
+        "關閉",
+        "只從通知列開啟（不會誤觸）",
+        "通知列＋左側把手（按住往內滑）",
+        "通知列＋右側把手（按住往內滑）",
+    )
 
     /** One-shot requests from the settings screen to the kiosk screen. */
     const val PENDING_RELOAD = "pending_reload"

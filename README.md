@@ -10,6 +10,8 @@
 - 啟動時把媒體音量調到最大；啟用無障礙服務後，會自動按掉「高音量可能損害聽力」警告再調到最大
 - 網頁可自動播放有聲影音
 - 從螢幕邊緣下拉叫出系統列，點通知「FullTilt 執行中」進入設定
+- 等螢幕轉向與全螢幕完成、尺寸穩定後才載入頁面；之後尺寸再變會自動重新載入
+- 應用程式抽屜（可關閉）：從通知列，或螢幕側邊把手「按住往內滑」開啟，方便切到計算機等其他 app
 - 載入失敗自動重試、內容行程被系統回收後自動復原、螢幕恆亮、桌面版網頁、設定頁 PIN
 
 ## 安裝
@@ -57,5 +59,6 @@ GeckoView 的 API 會隨版本變動，換到差距很大的舊版時 `GeckoEngi
 | `BrowserEngine.kt` | 引擎介面 |
 | `GeckoEngine.kt` / `WebViewEngine.kt` | 兩個引擎實作 |
 | `SettingsActivity.kt` | 設定頁 |
+| `AppDrawerActivity.kt` / `EdgeHandle.kt` | 應用程式抽屜與側邊把手 |
 | `SafeVolumeService.kt` | 無障礙服務：自動確認高音量警告 |
 | `Volume.kt` / `Notifier.kt` / `Prefs.kt` | 音量、常駐通知、設定儲存 |

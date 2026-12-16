@@ -127,6 +127,17 @@ class SettingsActivity : Activity() {
         val desktop = switch("使用桌面版網頁", Prefs.DESKTOP, false)
         val keepOn = switch("螢幕恆亮", Prefs.KEEP_ON, true)
         val autoReload = switch("載入失敗時每 10 秒自動重試", Prefs.AUTO_RELOAD, true)
+        val reloadOnResize = switch("畫面尺寸改變時自動重新載入頁面", Prefs.RELOAD_ON_RESIZE, true)
+
+        header("應用程式抽屜（開其他 app，例如計算機）")
+        val drawer = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, Prefs.DRAWER_MODES
+            )
+            setSelection(prefs.getInt(Prefs.DRAWER, Prefs.DRAWER_OFF).coerceIn(0, Prefs.DRAWER_MODES.size - 1))
+        }
+        add(drawer)
+        note("把手是螢幕邊緣中央的一條細線，要按住往畫面內滑才會開，單純點到不會觸發。抽屜 15 秒沒操作會自動關閉。用完其他 app 按 Home 鍵回來。")
 
         header("音量")
         val maxVolume = switch("自動把媒體音量調到最大", Prefs.MAX_VOLUME, true)
@@ -155,6 +166,8 @@ class SettingsActivity : Activity() {
                 .putBoolean(Prefs.DESKTOP, desktop.isChecked)
                 .putBoolean(Prefs.KEEP_ON, keepOn.isChecked)
                 .putBoolean(Prefs.AUTO_RELOAD, autoReload.isChecked)
+                .putBoolean(Prefs.RELOAD_ON_RESIZE, reloadOnResize.isChecked)
+                .putInt(Prefs.DRAWER, drawer.selectedItemPosition)
                 .putBoolean(Prefs.MAX_VOLUME, maxVolume.isChecked)
                 .putString(Prefs.PIN, pin.text.toString())
                 .putBoolean(Prefs.PENDING_RELOAD, true)

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioDeviceCallback
@@ -37,6 +38,26 @@ class MainActivity : Activity(), BrowserEngine.Callback {
     private var engineDesktop = false
     private var loadedUrl = ""
     private val retry = Runnable { loadHome() }
+    private lateinit var handle: EdgeHandle
+
+    /** Size the current page was loaded at; 0 while nothing is loaded yet. */
+    private var loadedWidth = 0
+    private var loadedHeight = 0
+    private var pendingLoad: Runnable? = null
+
+    /** Many pages size themselves once at load, so a later size change needs a reload. */
+    private val sizeReload = Runnable {
+        val w = root.width
+        val h = root.height
+        if (loadedWidth == 0 || w == 0 || h == 0) return@Runnable
+        // A big drop in height alone is the on-screen keyboard: leave the page be while typing.
+        val keyboard = w == loadedWidth && h < loadedHeight * 0.85
+        if (!keyboard && (w != loadedWidth || h != loadedHeight)) {
+            loadedWidth = w
+            loadedHeight = h
+            if (prefs.getBoolean(Prefs.RELOAD_ON_RESIZE, true)) engine?.reload()
+        }
+    }
 
     /** Headphones or a Bluetooth speaker appearing is when the safety limit kicks in. */
     private val deviceCallback = object : AudioDeviceCallback() {
@@ -47,6 +68,9 @@ class MainActivity : Activity(), BrowserEngine.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Orientation and full screen go first, so the page is never laid out for the wrong shape.
+        requestedOrientation = Prefs.orientation(prefs)
+        goImmersive()
         if (Build.VERSION.SDK_INT >= 28) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -63,6 +87,14 @@ class MainActivity : Activity(), BrowserEngine.Callback {
         }
         setContentView(root)
         root.addView(overlay, MATCH_PARENT, MATCH_PARENT)
+        handle = EdgeHandle(this) { startActivity(Intent(this, AppDrawerActivity::class.java)) }
+        root.addView(handle, FrameLayout.LayoutParams(handle.widthPx, handle.heightPx))
+        root.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r - l != oldR - oldL || b - t != oldB - oldT) {
+                handler.removeCallbacks(sizeReload)
+                handler.postDelayed(sizeReload, 700)
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -82,6 +114,7 @@ class MainActivity : Activity(), BrowserEngine.Callback {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         goImmersive()
+        updateHandle()
         Notifier.show(this)
         Volume.maxOut(this)
 
@@ -168,7 +201,59 @@ class MainActivity : Activity(), BrowserEngine.Callback {
             return
         }
         overlay.visibility = View.GONE
-        engine?.load(url)
+        loadWhenSizeSettled(url)
+    }
+
+    /**
+     * Loads once the screen has finished rotating and hiding its bars: the view must report the
+     * same size twice in a row, in the requested orientation. Gives up waiting after 3 seconds.
+     */
+    private fun loadWhenSizeSettled(url: String) {
+        pendingLoad?.let { handler.removeCallbacks(it) }
+        loadedWidth = 0
+        var lastW = -1
+        var lastH = -1
+        var tries = 0
+        val check = object : Runnable {
+            override fun run() {
+                val w = root.width
+                val h = root.height
+                val settled = w > 0 && w == lastW && h == lastH && shapeMatchesOrientation(w, h)
+                if (settled || ++tries > 20) {
+                    pendingLoad = null
+                    loadedWidth = w
+                    loadedHeight = h
+                    engine?.load(url)
+                } else {
+                    lastW = w
+                    lastH = h
+                    handler.postDelayed(this, 150)
+                }
+            }
+        }
+        pendingLoad = check
+        handler.post(check)
+    }
+
+    private fun shapeMatchesOrientation(w: Int, h: Int): Boolean = when (Prefs.orientation(prefs)) {
+        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+        ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
+        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> w >= h
+        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+        ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT,
+        ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT -> h >= w
+        else -> true
+    }
+
+    private fun updateHandle() {
+        val mode = prefs.getInt(Prefs.DRAWER, Prefs.DRAWER_OFF)
+        val left = mode == Prefs.DRAWER_HANDLE_LEFT
+        handle.visibility = if (left || mode == Prefs.DRAWER_HANDLE_RIGHT) View.VISIBLE else View.GONE
+        handle.onLeft = left
+        handle.layoutParams = (handle.layoutParams as FrameLayout.LayoutParams).apply {
+            gravity = (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
+        }
+        handle.bringToFront()
     }
 
     private fun showOverlay(text: String) {
