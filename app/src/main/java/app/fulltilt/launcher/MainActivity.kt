@@ -275,8 +275,9 @@ class MainActivity : Activity(), BrowserEngine.Callback {
     private fun keyboardVisible(): Boolean {
         val insets = root.rootWindowInsets ?: return false
         if (Build.VERSION.SDK_INT >= 30) return insets.isVisible(WindowInsets.Type.ime())
-        // Before Android 11 the keyboard only shows up as an oversized bottom inset.
-        return insets.systemWindowInsetBottom > root.height * 0.2
+        // Before Android 11 there is only a bottom inset to go by. It is also non-zero while the
+        // navigation bar is still on its way out, which is just as bad a moment to load.
+        return insets.systemWindowInsetBottom > 0
     }
 
     /** A built-in page that prints what size the engine tells the page it has. */
@@ -299,10 +300,13 @@ class MainActivity : Activity(), BrowserEngine.Callback {
               '\ndevicePixelRatio '+devicePixelRatio;}
             var first=snap(),n=0;
             function show(){o.innerHTML='<b>FullTilt size diagnostics</b>  (Home = back to start page)\n'+
-              'engine: $engineName\nnative view: $w x $h px, density $density'+
+              'engine: $engineName, Android ${Build.VERSION.RELEASE}\nnative view: $w x $h px, density $density'+
               ' -> expected inner about ${(w / density).toInt()} x ${(h / density).toInt()}\n\n'+
               '<b>at load</b>\n'+first+'\n\n<b>now</b> (resize events: '+n+')\n'+snap()+
-              '\n\nBoth red bars (top and bottom edge) should be visible without scrolling.';}
+              '\n\n'+(Math.abs(innerHeight-(window.visualViewport?visualViewport.height:innerHeight))<2?
+              '<b>OK</b>: inner height matches the visible height.':
+              '<b>MISMATCH</b>: inner height differs from the visible height.')+
+              '\nBoth red bars (top and bottom edge) should be visible without scrolling.';}
             addEventListener('resize',function(){n++;show()});setInterval(show,1000);show();
             </script>
         """.trimIndent()
@@ -402,11 +406,13 @@ class MainActivity : Activity(), BrowserEngine.Callback {
                 it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
         } else {
+            // No LAYOUT_STABLE here: it makes the system keep reporting the hidden navigation
+            // bar as a bottom inset, and GeckoView on Android 9 and older takes any bottom inset
+            // for the keyboard, leaving pages a navigation bar taller than the screen.
             window.decorView.systemUiVisibility = (
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     or View.SYSTEM_UI_FLAG_FULLSCREEN
                     or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 )
