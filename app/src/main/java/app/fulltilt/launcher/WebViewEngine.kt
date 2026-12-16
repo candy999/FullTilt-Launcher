@@ -2,10 +2,12 @@ package app.fulltilt.launcher
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.accessibility.AccessibilityManager
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -36,6 +38,12 @@ class WebViewEngine(
         container.setBackgroundColor(Color.BLACK)
         container.addView(webView, MATCH_PARENT, MATCH_PARENT)
         webView.setBackgroundColor(Color.BLACK)
+        // Same reason as GeckoA11y: our own accessibility service must not make the engine
+        // build an accessibility tree for the page. A real screen reader still gets one.
+        val am = activity.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        if (!am.isTouchExplorationEnabled) {
+            webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
 
         webView.settings.apply {
             javaScriptEnabled = true

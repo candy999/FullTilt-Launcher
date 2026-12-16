@@ -51,6 +51,7 @@ class GeckoEngine(
     init {
         geckoView.coverUntilFirstPaint(0xFF000000.toInt())
         geckoView.setSession(session)
+        GeckoA11y.suppress(activity)
     }
 
     private fun newSession(): GeckoSession {
@@ -130,6 +131,8 @@ class GeckoEngine(
         })
 
         s.open(rt)
+        // The only page there is: keep its content process at foreground priority.
+        s.setPriorityHint(GeckoSession.PRIORITY_HIGH)
         return s
     }
 
@@ -161,6 +164,7 @@ class GeckoEngine(
     }
 
     override fun onResume() {
+        GeckoA11y.suppress(geckoView.context)
         session.setActive(true)
         session.setFocused(true)
     }
