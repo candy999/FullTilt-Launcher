@@ -29,6 +29,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = Prefs.orientation(prefs)
         val pin = prefs.getString(Prefs.PIN, "")!!
         if (pin.isEmpty()) buildUi() else askPin(pin)
     }
@@ -85,6 +86,8 @@ class SettingsActivity : Activity() {
             isAllCaps = false
             setOnClickListener { onClick() }
         })
+
+        note("進入這個設定頁的方式：下拉通知列點「FullTilt 執行中」，或在主畫面左上角連點 5 下（零打擾模式會隱藏通知，這時請用連點）。")
 
         header("啟動網址")
         val url = EditText(this).apply {

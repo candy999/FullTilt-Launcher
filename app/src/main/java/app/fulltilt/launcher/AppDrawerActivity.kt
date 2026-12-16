@@ -39,7 +39,8 @@ class AppDrawerActivity : Activity() {
 
         val apps = packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .filter { it.activityInfo.packageName != packageName }
+            // Keep our own settings entry, drop the kiosk screen itself.
+            .filter { it.activityInfo.name != MainActivity::class.java.name }
             .map {
                 App(
                     it.loadLabel(packageManager).toString(),

@@ -16,12 +16,16 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 
 /** The kiosk screen: one full-screen web page, registered as the device's home app. */
@@ -30,13 +34,19 @@ class MainActivity : Activity(), BrowserEngine.Callback {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { Prefs.of(this) }
     private lateinit var root: FrameLayout
-    private lateinit var overlay: TextView
+    private lateinit var overlay: LinearLayout
+    private lateinit var overlayText: TextView
+
+    /** Taps in the top-left corner; five in a row open settings without needing the notification. */
+    private var cornerTaps = 0
+    private var cornerFirstTap = 0L
     private var engine: BrowserEngine? = null
 
     /** The settings the running engine was built with; a change means rebuild. */
     private var engineKind = ""
     private var engineDesktop = false
-    private var loadedUrl = ""
+    /** The URL setting the page was last loaded for; null until the first load is requested. */
+    private var loadedUrl: String? = null
     private val retry = Runnable { loadHome() }
     private lateinit var handle: EdgeHandle
 
@@ -77,13 +87,27 @@ class MainActivity : Activity(), BrowserEngine.Callback {
             }
         }
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        overlay = TextView(this).apply {
+        overlayText = TextView(this).apply {
             setTextColor(Color.WHITE)
-            setBackgroundColor(0xE6000000.toInt())
             textSize = 20f
             gravity = Gravity.CENTER
+        }
+        // Every message screen carries its own way into settings: the notification can be
+        // hidden (Do Not Disturb), and a bare black screen looks like a broken tablet.
+        overlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(0xF2000000.toInt())
             setPadding(48, 48, 48, 48)
+            isClickable = true
             visibility = View.GONE
+            addView(overlayText, MATCH_PARENT, WRAP)
+            addView(Button(context).apply {
+                text = "開啟設定"
+                textSize = 20f
+                isAllCaps = false
+                setOnClickListener { openSettings() }
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = 48 })
         }
         setContentView(root)
         root.addView(overlay, MATCH_PARENT, MATCH_PARENT)
@@ -178,13 +202,13 @@ class MainActivity : Activity(), BrowserEngine.Callback {
             else GeckoEngine(this, desktop, this)
         } catch (t: Throwable) {
             engine = null
-            showOverlay("引擎啟動失敗：${t.javaClass.simpleName}\n${t.message ?: ""}\n\n請下拉通知列進入設定，改用另一個引擎。")
+            showOverlay("引擎啟動失敗：${t.javaClass.simpleName}\n${t.message ?: ""}\n\n請到設定改用另一個引擎。")
             return
         }
         engine = e
         engineKind = kind
         engineDesktop = desktop
-        loadedUrl = ""
+        loadedUrl = null
         root.addView(e.view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
@@ -193,11 +217,9 @@ class MainActivity : Activity(), BrowserEngine.Callback {
         val url = Prefs.normalizeUrl(Prefs.url(prefs))
         loadedUrl = Prefs.url(prefs)
         if (url.isEmpty()) {
-            showOverlay("尚未設定啟動網址\n\n從螢幕上緣下拉，點通知列的「FullTilt 執行中」進入設定。")
-            if (!prefs.getBoolean("first_run_done", false)) {
-                prefs.edit().putBoolean("first_run_done", true).apply()
-                startActivity(Intent(this, SettingsActivity::class.java))
-            }
+            // Nothing to show yet, so settings is the screen to be on.
+            showOverlay("尚未設定啟動網址")
+            openSettings()
             return
         }
         overlay.visibility = View.GONE
@@ -257,12 +279,35 @@ class MainActivity : Activity(), BrowserEngine.Callback {
     }
 
     private fun showOverlay(text: String) {
-        overlay.text = text
+        overlayText.text = text
         overlay.visibility = View.VISIBLE
+        overlay.bringToFront()
     }
 
-    override fun onPageStart() {
-        overlay.visibility = View.GONE
+    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+
+    // Engines also report their own blank start page here, so this must not hide a message:
+    // only loadHome() clears the overlay.
+    override fun onPageStart() {}
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val corner = 64 * resources.displayMetrics.density
+            val now = ev.eventTime
+            if (ev.x < corner && ev.y < corner) {
+                if (cornerTaps == 0 || now - cornerFirstTap > 3000) {
+                    cornerTaps = 0
+                    cornerFirstTap = now
+                }
+                if (++cornerTaps >= 5) {
+                    cornerTaps = 0
+                    openSettings()
+                }
+            } else {
+                cornerTaps = 0
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onLoadError(message: String) {
