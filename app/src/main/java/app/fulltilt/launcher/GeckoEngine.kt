@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoPreferenceController
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
@@ -36,7 +37,23 @@ class GeckoEngine(
                     .consoleOutput(debug) // page console goes to logcat, tag GeckoConsole
                     .remoteDebuggingEnabled(debug) // desktop Firefox about:debugging over ADB
                     .build()
-            ).also { runtime = it }
+            ).also {
+                runtime = it
+                allowWebAudioWithoutTap()
+            }
+        }
+
+        /**
+         * The permission delegate below is only asked about media elements. An AudioContext
+         * that no element has asked for yet falls through to this global default, which is
+         * "blocked" until someone taps the screen; a kiosk nobody touches would wait forever,
+         * and pages then fall back to a slower way of playing. Stored in the profile, so from
+         * the second start on it is in place before anything loads.
+         */
+        private fun allowWebAudioWithoutTap() {
+            GeckoPreferenceController.setGeckoPref(
+                "media.autoplay.default", 0 /* allowed */, GeckoPreferenceController.PREF_BRANCH_USER
+            )
         }
 
         val version: String get() = org.mozilla.geckoview.BuildConfig.MOZILLA_VERSION
