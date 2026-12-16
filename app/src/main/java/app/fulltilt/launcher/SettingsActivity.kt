@@ -201,7 +201,7 @@ class SettingsActivity : Activity() {
                 .show()
         }
 
-        button("儲存，並開啟尺寸診斷頁（頁面高度不對時用）") { save(Prefs.PENDING_DIAG) }
+        button("儲存，並開啟診斷頁（畫面尺寸與聲音測試）") { save(Prefs.PENDING_DIAG) }
 
         header("系統")
         button("選擇預設桌面（主畫面應用程式）") { open(Intent(Settings.ACTION_HOME_SETTINGS)) }

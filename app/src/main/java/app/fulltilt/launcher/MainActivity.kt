@@ -16,6 +16,7 @@ import android.os.Handler
 import android.net.Uri
 import android.os.Looper
 import android.os.Process
+import android.util.Base64
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -280,7 +281,7 @@ class MainActivity : Activity(), BrowserEngine.Callback {
         return insets.systemWindowInsetBottom > 0
     }
 
-    /** A built-in page that prints what size the engine tells the page it has. */
+    /** A built-in page that reports the size the engine gives pages and how it handles audio. */
     private fun diagnosticsUrl(w: Int, h: Int): String {
         val engineName = if (engineKind == Prefs.ENGINE_WEBVIEW) "WebView ${WebViewEngine.providerInfo()}"
         else "GeckoView ${GeckoEngine.version}"
@@ -289,46 +290,16 @@ class MainActivity : Activity(), BrowserEngine.Callback {
         val a11yNote = "accessibility service on device: " + (if (a11y) "yes" else "no") +
             (if (engineKind != Prefs.ENGINE_WEBVIEW) ", engine accessibility switched off: " +
                 (if (GeckoA11y.suppressed) "yes" else "NO") else "")
-        val html = """
-            <!doctype html><meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>html,body{margin:0;height:100%;background:#111;color:#eee;font:18px/1.5 monospace}
-            pre{margin:0;padding:16px;white-space:pre-wrap}b{color:#ffb300}
-            i{position:fixed;left:0;right:0;height:6px;background:#e53935}
-            button{font:18px monospace;padding:10px 18px;margin:0 16px}</style>
-            <i style="top:0"></i><i style="bottom:0"></i><pre id="o"></pre>
-            <button onclick="gapTest()">Audio gap test</button><pre id="a"></pre>
-            <script>
-            function snap(){var v=window.visualViewport;return 'inner '+innerWidth+' x '+innerHeight+
-              '\nclient '+document.documentElement.clientWidth+' x '+document.documentElement.clientHeight+
-              '\nvisualViewport '+(v?Math.round(v.width)+' x '+Math.round(v.height)+' scale '+v.scale:'n/a')+
-              '\nscreen '+screen.width+' x '+screen.height+' avail '+screen.availWidth+' x '+screen.availHeight+
-              '\ndevicePixelRatio '+devicePixelRatio;}
-            function gapTest(){var AC=window.AudioContext||window.webkitAudioContext,c;
-              try{c=new AC({sampleRate:24000,latencyHint:'playback'})}catch(e){c=new AC()}
-              var k=0,g=[],dur=0.25,lead=0.03;a.textContent='playing 12 clips...';
-              function one(){var b=c.createBuffer(1,Math.round(c.sampleRate*dur),c.sampleRate),d=b.getChannelData(0);
-                for(var i=0;i<d.length;i++)d[i]=Math.sin(i*2*Math.PI*660/c.sampleRate)*0.2*Math.min(1,i/200,(d.length-i)/200);
-                var s=c.createBufferSource();s.buffer=b;s.connect(c.destination);var t0=performance.now();
-                s.onended=function(){g.push(Math.round(performance.now()-t0-(lead+dur)*1000));
-                  if(++k<12)one();else{var sum=0,max=0;g.forEach(function(x){sum+=x;if(x>max)max=x});
-                    a.innerHTML='<b>audio gap test</b>: silence added after each clip, ms\n'+g.join('  ')+
-                    '\navg '+Math.round(sum/g.length)+'  max '+max+'   (under 100 sounds continuous)'+
-                    '\nbaseLatency '+(c.baseLatency||0).toFixed(3)+'  outputLatency '+(c.outputLatency||0).toFixed(3);c.close();}};
-                s.start(c.currentTime+lead);}
-              c.resume().then(one);}
-            var first=snap(),n=0;
-            function show(){o.innerHTML='<b>FullTilt size diagnostics</b>  (Home = back to start page)\n'+
-              'engine: $engineName, Android ${Build.VERSION.RELEASE}\n$a11yNote\nnative view: $w x $h px, density $density'+
-              ' -> expected inner about ${(w / density).toInt()} x ${(h / density).toInt()}\n\n'+
-              '<b>at load</b>\n'+first+'\n\n<b>now</b> (resize events: '+n+')\n'+snap()+
-              '\n\n'+(Math.abs(innerHeight-(window.visualViewport?visualViewport.height:innerHeight))<2?
-              '<b>OK</b>: inner height matches the visible height.':
-              '<b>MISMATCH</b>: inner height differs from the visible height.')+
-              '\nBoth red bars (top and bottom edge) should be visible without scrolling.';}
-            addEventListener('resize',function(){n++;show()});setInterval(show,1000);show();
-            </script>
-        """.trimIndent()
+        val ogg = Base64.encodeToString(assets.open("diag_tone.ogg").use { it.readBytes() }, Base64.NO_WRAP)
+        val html = assets.open("diagnostics.html").use { it.readBytes() }.toString(Charsets.UTF_8)
+            .replace("{{ENGINE}}", "$engineName, Android ${Build.VERSION.RELEASE}")
+            .replace("{{A11Y}}", a11yNote)
+            .replace("{{W}}", w.toString())
+            .replace("{{H}}", h.toString())
+            .replace("{{DENSITY}}", density.toString())
+            .replace("{{CSSW}}", (w / density).toInt().toString())
+            .replace("{{CSSH}}", (h / density).toInt().toString())
+            .replace("{{OGG}}", ogg)
         return "data:text/html;charset=utf-8," + Uri.encode(html)
     }
 

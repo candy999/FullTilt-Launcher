@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html,body{margin:0;min-height:100%;background:#111;color:#eee;font:17px/1.45 monospace}
+pre{margin:0;padding:14px 16px;white-space:pre-wrap}b{color:#ffb300}
+i{position:fixed;left:0;right:0;height:6px;background:#e53935}
+button{font:17px monospace;padding:10px 18px;margin:0 16px}
+</style>
+<i style="top:0"></i><i style="bottom:0"></i><pre id="o"></pre>
+<button onclick="audioTest('after a tap')">Run audio test again (after a tap)</button><pre id="a"></pre>
+<script>
+var O=document.getElementById('o'),A=document.getElementById('a');
+function snap(){var v=window.visualViewport;return 'inner '+innerWidth+' x '+innerHeight+
+  '\nvisualViewport '+(v?Math.round(v.width)+' x '+Math.round(v.height):'n/a')+
+  '  screen '+screen.width+' x '+screen.height+'  dpr '+devicePixelRatio;}
+var first=snap(),n=0;
+function show(){var v=window.visualViewport,ok=Math.abs(innerHeight-(v?v.height:innerHeight))<2;
+  O.innerHTML='<b>FullTilt diagnostics</b>  (Home = back to start page)\nengine: {{ENGINE}}\n{{A11Y}}\n'+
+  'native view: {{W}} x {{H}} px, density {{DENSITY}} -> expected inner about {{CSSW}} x {{CSSH}}\n'+
+  '<b>at load</b> '+first.replace(/\n/g,'  ')+'\n<b>now</b> (resize events: '+n+') '+snap().replace(/\n/g,'  ')+'\n'+
+  (ok?'<b>OK</b>: inner height matches the visible height.':'<b>MISMATCH</b>: inner height differs from the visible height.');}
+addEventListener('resize',function(){n++;show()});setInterval(show,1000);show();
+
+var OGG='{{OGG}}';
+function bytes(){var s=atob(OGG),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;}
+function limit(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout'))},ms);
+  Promise.resolve(p).then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})});}
+function dec(c){var t=performance.now();return new Promise(function(res,rej){var p=c.decodeAudioData(bytes(),res,rej);if(p&&p.then)p.then(res,rej)})
+  .then(function(b){return {b:b,ms:Math.round(performance.now()-t)}});}
+function log(s){A.innerHTML+=s+'\n';}
+function chain(c,buf,count,decodeEach){return new Promise(function(res){var g=[],k=0;
+  function next(v){g.push(v);if(++k<count&&typeof v=='number')one();else res(g);}
+  function one(){var t0=performance.now();(decodeEach?dec(c).then(function(r){return r.b}):Promise.resolve(buf)).then(function(b){
+    var done=false,s=c.createBufferSource();s.buffer=b;s.connect(c.destination);
+    var w=setTimeout(function(){if(!done){done=true;next('timeout')}},6000);
+    s.onended=function(){if(done)return;done=true;clearTimeout(w);next(Math.round(performance.now()-t0-(0.03+b.duration)*1000));};
+    s.start(c.currentTime+0.03);},function(){next('decode-error')});}
+  one();});}
+function htmlChain(el,count,dur){return new Promise(function(res){var g=[],k=0;el.volume=0.7;
+  function next(v){g.push(v);if(++k<count&&typeof v=='number')one();else{el.onended=el.onerror=null;res(g);}}
+  function one(){var t0=performance.now(),done=false;
+    var w=setTimeout(function(){if(!done){done=true;next('timeout')}},8000);
+    function fin(v){if(done)return;done=true;clearTimeout(w);next(v);}
+    el.onended=function(){fin(Math.round(performance.now()-t0-dur*1000));};
+    el.onerror=function(){fin('load-error');};
+    try{el.src=URL.createObjectURL(new Blob([bytes()],{type:'audio/ogg'}));el.currentTime=0;
+      var p=el.play();if(p&&p.catch)p.catch(function(e){fin(e.name)});}catch(e){fin('exception');}}
+  one();});}
+var running=false;
+async function audioTest(tag){if(running)return;running=true;A.innerHTML='<b>audio test ('+tag+')</b>\n';
+  try{var AC=window.AudioContext||window.webkitAudioContext,c;
+    try{c=new AC({sampleRate:24000,latencyHint:'playback'})}catch(e){c=new AC()}
+    var s0=c.state,t=performance.now();try{await limit(c.resume(),800)}catch(e){}
+    log('1 AudioContext: '+s0+' -> '+c.state+' in '+Math.round(performance.now()-t)+' ms'+
+      (c.state=='running'?'':'   <b>NOT RUNNING: Web Audio is blocked here</b>'));
+    var el=new Audio(),h='allowed';
+    try{el.src=URL.createObjectURL(new Blob([bytes()],{type:'audio/ogg'}));el.volume=0;await limit(el.play(),4000);el.pause();}
+    catch(e){h='<b>blocked</b> ('+(e.name||e.message)+')';}
+    log('2 audio element autoplay: '+h);
+    var d=[],buf=null;
+    try{for(var i=0;i<6;i++){var r=await limit(dec(c),8000);d.push(r.ms);buf=r.b;}}catch(e){d.push('<b>'+(e.message||e.name||'error')+'</b>');}
+    log('3 decode, ms per clip: '+d.join('  ')+(buf?'   (clip is '+buf.duration.toFixed(2)+' s)':''));
+    if(c.state!='running'||!buf){log('4 skipped\n5 skipped   (Web Audio not usable)');}
+    else{log('4 Web Audio, clips ready, extra ms:      '+(await chain(c,buf,8,false)).join('  '));
+         log('5 Web Audio, decode before each, extra ms: '+(await chain(c,null,8,true)).join('  '));}
+    log('6 audio element (fallback), extra ms:    '+(await htmlChain(el,6,buf?buf.duration:0.6)).join('  '));
+    log('extra ms = silence added after each clip; under 100 sounds continuous.');
+    try{c.close()}catch(e){}
+  }catch(e){log('<b>test failed</b>: '+(e.message||e));}
+  running=false;}
+setTimeout(function(){audioTest('automatic, nobody tapped')},1500);
+</script>
