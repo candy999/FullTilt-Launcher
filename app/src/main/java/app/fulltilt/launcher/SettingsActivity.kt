@@ -161,6 +161,11 @@ class SettingsActivity : Activity() {
         }
         add(pin)
 
+        header("除錯")
+        val debug = switch("除錯模式（頁面 console 輸出到 logcat，並允許經 ADB 遠端除錯）", Prefs.DEBUG, false)
+        note("平常請關閉。開啟並儲存後，頁面的 console 訊息會寫進系統 log，可在下面的畫面直接看，不需要接電腦；有 ADB 時也可用電腦版 Firefox 的 about:debugging、Chrome 的 chrome://inspect 連進頁面。")
+        button("檢視頁面 console") { startActivity(Intent(this, ConsoleActivity::class.java)) }
+
         fun save(extra: String? = null) {
             prefs.edit()
                 .putString(Prefs.URL, Prefs.normalizeUrl(url.text.toString()))
@@ -176,6 +181,7 @@ class SettingsActivity : Activity() {
                 .putInt(Prefs.DRAWER, drawer.selectedItemPosition)
                 .putBoolean(Prefs.MAX_VOLUME, maxVolume.isChecked)
                 .putString(Prefs.PIN, pin.text.toString())
+                .putBoolean(Prefs.DEBUG, debug.isChecked)
                 .putBoolean(Prefs.PENDING_RELOAD, true)
                 .apply { if (extra != null) putBoolean(extra, true) }
                 .apply()

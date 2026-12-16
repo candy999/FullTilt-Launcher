@@ -27,13 +27,17 @@ class GeckoEngine(
         // Gecko allows exactly one runtime per process.
         private var runtime: GeckoRuntime? = null
 
-        fun runtime(ctx: Context): GeckoRuntime = runtime ?: GeckoRuntime.create(
-            ctx.applicationContext,
-            GeckoRuntimeSettings.Builder()
-                .aboutConfigEnabled(true) // lets about:config / about:support be used for tuning
-                .consoleOutput(false)
-                .build()
-        ).also { runtime = it }
+        fun runtime(ctx: Context): GeckoRuntime = runtime ?: run {
+            val debug = Prefs.of(ctx).getBoolean(Prefs.DEBUG, false)
+            GeckoRuntime.create(
+                ctx.applicationContext,
+                GeckoRuntimeSettings.Builder()
+                    .aboutConfigEnabled(true) // lets about:config / about:support be used for tuning
+                    .consoleOutput(debug) // page console goes to logcat, tag GeckoConsole
+                    .remoteDebuggingEnabled(debug) // desktop Firefox about:debugging over ADB
+                    .build()
+            ).also { runtime = it }
+        }
 
         val version: String get() = org.mozilla.geckoview.BuildConfig.MOZILLA_VERSION
     }
@@ -164,6 +168,10 @@ class GeckoEngine(
     }
 
     override fun onResume() {
+        // The debug switch may have been flipped in settings while this runtime was alive.
+        val debug = Prefs.of(geckoView.context).getBoolean(Prefs.DEBUG, false)
+        if (rt.settings.consoleOutputEnabled != debug) rt.settings.setConsoleOutputEnabled(debug)
+        if (rt.settings.remoteDebuggingEnabled != debug) rt.settings.setRemoteDebuggingEnabled(debug)
         GeckoA11y.suppress(geckoView.context)
         session.setActive(true)
         session.setFocused(true)

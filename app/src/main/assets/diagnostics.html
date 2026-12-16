@@ -27,7 +27,7 @@ function limit(p,ms){return new Promise(function(res,rej){var t=setTimeout(funct
   Promise.resolve(p).then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})});}
 function dec(c){var t=performance.now();return new Promise(function(res,rej){var p=c.decodeAudioData(bytes(),res,rej);if(p&&p.then)p.then(res,rej)})
   .then(function(b){return {b:b,ms:Math.round(performance.now()-t)}});}
-function log(s){A.innerHTML+=s+'\n';}
+function log(s){A.innerHTML+=s+'\n';console.log('[FullTilt diag] '+String(s).replace(/<[^>]+>/g,''));}
 function chain(c,buf,count,decodeEach){return new Promise(function(res){var g=[],k=0;
   function next(v){g.push(v);if(++k<count&&typeof v=='number')one();else res(g);}
   function one(){var t0=performance.now();(decodeEach?dec(c).then(function(r){return r.b}):Promise.resolve(buf)).then(function(b){

@@ -60,6 +60,14 @@
             android:taskAffinity="app.fulltilt.launcher.drawer"
             android:theme="@style/Drawer" />
 
+        <activity
+            android:name=".ConsoleActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/console_name"
+            android:taskAffinity="app.fulltilt.launcher.settings"
+            android:theme="@android:style/Theme.Material.Light.DarkActionBar" />
+
         <service
             android:name=".SafeVolumeService"
             android:exported="true"

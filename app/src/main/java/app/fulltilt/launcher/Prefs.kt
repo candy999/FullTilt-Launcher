@@ -18,6 +18,10 @@ object Prefs {
     const val PIN = "pin"
     const val RELOAD_ON_RESIZE = "reload_on_resize"
     const val DRAWER = "drawer"
+    /** Page console to logcat and remote debugging over ADB; off unless someone is tuning. */
+    const val DEBUG = "debug"
+    /** Log time stamp of the last "clear" in the console screen; older lines stay hidden. */
+    const val CONSOLE_CLEARED = "console_cleared"
 
     /** Ways to reach the app drawer, index stored in [DRAWER]. */
     const val DRAWER_OFF = 0

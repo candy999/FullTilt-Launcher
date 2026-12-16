@@ -126,7 +126,13 @@ class WebViewEngine(
         return true
     }
 
-    override fun onResume() = webView.onResume()
+    override fun onResume() {
+        // chrome://inspect over ADB; the page console already goes to logcat (tag chromium).
+        WebView.setWebContentsDebuggingEnabled(
+            Prefs.of(webView.context).getBoolean(Prefs.DEBUG, false)
+        )
+        webView.onResume()
+    }
 
     override fun onPause() = webView.onPause()
 

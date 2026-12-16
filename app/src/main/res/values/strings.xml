@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">FullTilt</string>
     <string name="settings_name">FullTilt 設定</string>
+    <string name="console_name">頁面 console</string>
     <string name="a11y_label">FullTilt 自動確認高音量警告</string>
     <string name="a11y_desc">當系統跳出「高音量可能損害聽力」警告時，自動按下確定並把媒體音量調到最大。只會讀取系統介面（SystemUI）的這個對話框，不會讀取其他 app 的內容。</string>
 </resources>
