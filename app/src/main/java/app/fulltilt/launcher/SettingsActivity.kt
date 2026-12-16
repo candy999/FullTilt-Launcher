@@ -4,11 +4,14 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -176,10 +179,16 @@ class SettingsActivity : Activity() {
                 .putBoolean(Prefs.PENDING_RELOAD, true)
                 .apply { if (extra != null) putBoolean(extra, true) }
                 .apply()
-            startActivity(
-                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-            finish()
+            // Put the keyboard away first: a page loaded while it is still sliding out is laid
+            // out for the wrong height.
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                .hideSoftInputFromWindow(window.decorView.windowToken, 0)
+            Handler(Looper.getMainLooper()).postDelayed({
+                startActivity(
+                    Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                finish()
+            }, 300)
         }
 
         header("套用")
@@ -191,6 +200,8 @@ class SettingsActivity : Activity() {
                 .setNegativeButton("取消", null)
                 .show()
         }
+
+        button("儲存，並開啟尺寸診斷頁（頁面高度不對時用）") { save(Prefs.PENDING_DIAG) }
 
         header("系統")
         button("選擇預設桌面（主畫面應用程式）") { open(Intent(Settings.ACTION_HOME_SETTINGS)) }

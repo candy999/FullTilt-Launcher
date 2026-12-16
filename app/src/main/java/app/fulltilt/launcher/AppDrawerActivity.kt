@@ -70,7 +70,7 @@ class AppDrawerActivity : Activity() {
                             setTextColor(Color.WHITE)
                             textSize = 14f
                             gravity = Gravity.CENTER
-                            maxLines = 2
+                            setLines(2) // same height for every cell, so rows of icons line up
                             setPadding(0, (6 * dp).toInt(), 0, 0)
                         }, MATCH_PARENT, WRAP_CONTENT)
                     }

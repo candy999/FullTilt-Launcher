@@ -2,10 +2,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- screen frame -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M32,38h44a4,4 0,0 1,4 4v24a4,4 0,0 1,-4 4h-44a4,4 0,0 1,-4 -4v-24a4,4 0,0 1,4 -4zM33,43v22h42v-22z" />
-    <!-- corner arrows: full screen -->
-    <path android:fillColor="#FFB300"
-        android:pathData="M37,47h8v3h-5v5h-3zM63,47h8v8h-3v-5h-5zM37,53zM37,61h3v-5h-3v8h8v-3h-5zM68,56h3v8h-8v-3h5z" />
+    <!-- screen outline, centred on 54,54 -->
+    <path
+        android:pathData="M34,36h40a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4" />
+    <!-- four corner brackets: full screen -->
+    <path
+        android:pathData="M38,50v-6h6M64,44h6v6M38,58v6h6M64,64h6v-6"
+        android:strokeColor="#FFB300" android:strokeWidth="3.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
 </vector>

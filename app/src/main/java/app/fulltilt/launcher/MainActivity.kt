@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import android.view.Gravity
@@ -154,8 +155,16 @@ class MainActivity : Activity(), BrowserEngine.Callback {
 
         val clear = prefs.getBoolean(Prefs.PENDING_CLEAR, false)
         val reload = prefs.getBoolean(Prefs.PENDING_RELOAD, false)
-        prefs.edit().remove(Prefs.PENDING_CLEAR).remove(Prefs.PENDING_RELOAD).apply()
+        val diag = prefs.getBoolean(Prefs.PENDING_DIAG, false)
+        prefs.edit().remove(Prefs.PENDING_CLEAR).remove(Prefs.PENDING_RELOAD).remove(Prefs.PENDING_DIAG).apply()
         when {
+            diag -> {
+                // Shown until Home is pressed; the start page is not reloaded underneath it.
+                handler.removeCallbacks(retry)
+                loadedUrl = Prefs.url(prefs)
+                overlay.visibility = View.GONE
+                loadWhenSizeSettled(null)
+            }
             clear -> engine?.clearData { loadHome() }
             reload || loadedUrl != Prefs.url(prefs) -> loadHome()
         }
@@ -227,25 +236,30 @@ class MainActivity : Activity(), BrowserEngine.Callback {
     }
 
     /**
-     * Loads once the screen has finished rotating and hiding its bars: the view must report the
-     * same size twice in a row, in the requested orientation. Gives up waiting after 3 seconds.
+     * Loads once the screen has stopped changing: this window has focus (no transition from
+     * another screen still running), the keyboard is gone, and the view has reported the same
+     * size three times in a row in the requested orientation. Gives up waiting after 4 seconds.
+     * A null [url] loads the size diagnostics page.
      */
-    private fun loadWhenSizeSettled(url: String) {
+    private fun loadWhenSizeSettled(url: String?) {
         pendingLoad?.let { handler.removeCallbacks(it) }
         loadedWidth = 0
         var lastW = -1
         var lastH = -1
         var tries = 0
+        var stable = 0
         val check = object : Runnable {
             override fun run() {
                 val w = root.width
                 val h = root.height
-                val settled = w > 0 && w == lastW && h == lastH && shapeMatchesOrientation(w, h)
-                if (settled || ++tries > 20) {
+                val calm = w > 0 && w == lastW && h == lastH && shapeMatchesOrientation(w, h) &&
+                    hasWindowFocus() && !keyboardVisible()
+                stable = if (calm) stable + 1 else 0
+                if (stable >= 2 || ++tries > 27) {
                     pendingLoad = null
                     loadedWidth = w
                     loadedHeight = h
-                    engine?.load(url)
+                    engine?.load(url ?: diagnosticsUrl(w, h))
                 } else {
                     lastW = w
                     lastH = h
@@ -255,6 +269,44 @@ class MainActivity : Activity(), BrowserEngine.Callback {
         }
         pendingLoad = check
         handler.post(check)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun keyboardVisible(): Boolean {
+        val insets = root.rootWindowInsets ?: return false
+        if (Build.VERSION.SDK_INT >= 30) return insets.isVisible(WindowInsets.Type.ime())
+        // Before Android 11 the keyboard only shows up as an oversized bottom inset.
+        return insets.systemWindowInsetBottom > root.height * 0.2
+    }
+
+    /** A built-in page that prints what size the engine tells the page it has. */
+    private fun diagnosticsUrl(w: Int, h: Int): String {
+        val engineName = if (engineKind == Prefs.ENGINE_WEBVIEW) "WebView ${WebViewEngine.providerInfo()}"
+        else "GeckoView ${GeckoEngine.version}"
+        val density = resources.displayMetrics.density
+        val html = """
+            <!doctype html><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>html,body{margin:0;height:100%;background:#111;color:#eee;font:18px/1.5 monospace}
+            pre{margin:0;padding:16px;white-space:pre-wrap}b{color:#ffb300}
+            i{position:fixed;left:0;right:0;height:6px;background:#e53935}</style>
+            <i style="top:0"></i><i style="bottom:0"></i><pre id="o"></pre>
+            <script>
+            function snap(){var v=window.visualViewport;return 'inner '+innerWidth+' x '+innerHeight+
+              '\nclient '+document.documentElement.clientWidth+' x '+document.documentElement.clientHeight+
+              '\nvisualViewport '+(v?Math.round(v.width)+' x '+Math.round(v.height)+' scale '+v.scale:'n/a')+
+              '\nscreen '+screen.width+' x '+screen.height+' avail '+screen.availWidth+' x '+screen.availHeight+
+              '\ndevicePixelRatio '+devicePixelRatio;}
+            var first=snap(),n=0;
+            function show(){o.innerHTML='<b>FullTilt size diagnostics</b>  (Home = back to start page)\n'+
+              'engine: $engineName\nnative view: $w x $h px, density $density'+
+              ' -> expected inner about ${(w / density).toInt()} x ${(h / density).toInt()}\n\n'+
+              '<b>at load</b>\n'+first+'\n\n<b>now</b> (resize events: '+n+')\n'+snap()+
+              '\n\nBoth red bars (top and bottom edge) should be visible without scrolling.';}
+            addEventListener('resize',function(){n++;show()});setInterval(show,1000);show();
+            </script>
+        """.trimIndent()
+        return "data:text/html;charset=utf-8," + Uri.encode(html)
     }
 
     private fun shapeMatchesOrientation(w: Int, h: Int): Boolean = when (Prefs.orientation(prefs)) {

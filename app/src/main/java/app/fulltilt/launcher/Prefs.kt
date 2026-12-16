@@ -34,6 +34,7 @@ object Prefs {
     /** One-shot requests from the settings screen to the kiosk screen. */
     const val PENDING_RELOAD = "pending_reload"
     const val PENDING_CLEAR = "pending_clear"
+    const val PENDING_DIAG = "pending_diag"
 
     /** Labels and the matching ActivityInfo value, index stored in [ORIENTATION]. */
     val ORIENTATIONS = listOf(
